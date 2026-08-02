@@ -10,7 +10,10 @@
 <div class="app">
 
   <header class="topbar">
-    <span class="app-title">🎸 Chord Flash</span>
+    <div class="topbar-row">
+      <span class="app-title">🎸 Chord Flash</span>
+      <button id="favorites-open-button" class="icon-button" aria-label="お気に入り一覧">☆一覧</button>
+    </div>
     <div class="genre-tabs" id="genre-tabs"></div>
   </header>
 
@@ -39,6 +42,7 @@
       <input type="range" id="mood-slider" min="0" max="100" value="50">
     </div>
     <div class="button-row">
+      <button id="save-favorite-button" class="control-button" aria-label="お気に入りに保存">☆</button>
       <button id="shuffle-button" class="control-button" aria-label="進行をシャッフル">🔀</button>
       <button id="play-button" class="control-button primary" aria-label="再生">▶</button>
     </div>
@@ -46,9 +50,28 @@
 
 </div>
 
+<div class="modal-overlay hidden" id="favorites-modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">お気に入り</span>
+      <button id="favorites-close-button" class="icon-button" aria-label="閉じる">✕</button>
+    </div>
+    <div class="favorites-actions">
+      <button id="favorites-export-button" class="text-button">JSONエクスポート</button>
+      <label class="text-button file-input-label">
+        JSONインポート
+        <input type="file" id="favorites-import-input" accept="application/json" hidden>
+      </label>
+    </div>
+    <p id="favorites-import-status" class="favorites-status hidden"></p>
+    <div class="favorites-list" id="favorites-list"></div>
+  </div>
+</div>
+
 <script src="chords.js"></script>
 <script src="progressions.js"></script>
 <script src="audio.js"></script>
+<script src="favorites.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
