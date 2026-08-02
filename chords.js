@@ -123,8 +123,10 @@ function chordDisplayName(chord) {
 
 /**
  * computeVoicing()の結果から弦楽器ダイアグラム(SVG文字列)を作る。
- * 楽器の全弦数を基準弦側から描き、演奏しない弦(ギターの2-1弦)には"x"を表示。
- * ネックの途中から始まる場合は左上に開始フレット番号を表示する。
+ * TAB譜と同じ向き(横向き、上から1弦→numStrings弦、左から低いフレット→
+ * 高いフレット)で描く。楽器の全弦数を基準弦側から描き、演奏しない弦
+ * (ギターの2-1弦)には左端に"x"を表示。ネックの途中から始まる場合は
+ * 左上に開始フレット番号を表示する。
  */
 function renderDiagramSVG(voicing) {
   const instrument = INSTRUMENTS[voicing.instrumentKey || "guitar"];
@@ -138,68 +140,64 @@ function renderDiagramSVG(voicing) {
   const windowStart = startsAtNut ? 0 : Math.max(1, minFret - 1);
   const windowSize = Math.max(5, maxFret - windowStart + 1);
 
-  const width = 200;
-  const height = 220;
-  const marginTop = 34;
-  const marginBottom = 26; // 下部に弦番号ラベルを表示するための余白
-  const marginX = 20;
-  const stringGap = (width - marginX * 2) / (numStrings - 1);
-  const fretGap = (height - marginTop - marginBottom) / windowSize;
-
-  // フレット番号ラベル("6fr"等)用に、左側に専用の余白(gutter)をviewBoxに
-  // 確保する。これが無いと文字がviewBoxの左端で切れてしまう
-  // (marginX=20のすぐ内側にtext-anchor="end"で文字を置くと、文字幅の分だけ
-  // x=0より左にはみ出して見えなくなるバグが実機検証で見つかった)。
-  const labelGutter = 16;
+  const width = 240;
+  const height = 130;
+  const marginTop = 14;
+  const marginBottom = 14;
+  const marginLeft = 34; // 開放/ミュート記号+開始フレット番号ラベル用
+  const marginRight = 26; // 弦番号ラベル用
+  const stringRowGap = (height - marginTop - marginBottom) / (numStrings - 1);
+  const fretColGap = (width - marginLeft - marginRight) / windowSize;
 
   const parts = [];
-  parts.push(`<svg viewBox="${-labelGutter} 0 ${width + labelGutter} ${height}" xmlns="http://www.w3.org/2000/svg" class="chord-diagram">`);
+  parts.push(`<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="chord-diagram">`);
 
   // ナット(0フレット)は太線、それ以外は通常線。開始位置がナットで無い場合は
   // 開始フレット番号をラベル表示する。
   if (startsAtNut) {
-    parts.push(`<rect x="${marginX}" y="${marginTop}" width="${width - marginX * 2}" height="4" fill="currentColor" />`);
+    parts.push(`<rect x="${marginLeft}" y="${marginTop}" width="4" height="${height - marginTop - marginBottom}" fill="currentColor" />`);
   } else {
-    parts.push(`<text x="${marginX - 4}" y="${marginTop + fretGap * 0.75}" font-size="11" fill="currentColor" text-anchor="end">${windowStart}fr</text>`);
+    parts.push(`<text x="${marginLeft + fretColGap * 0.5}" y="${marginTop - 4}" font-size="11" fill="currentColor" text-anchor="middle">${windowStart}fr</text>`);
   }
 
-  // フレット線(横線)
+  // フレット線(縦線)
   for (let i = 0; i <= windowSize; i++) {
-    const y = marginTop + i * fretGap;
-    parts.push(`<line x1="${marginX}" y1="${y}" x2="${width - marginX}" y2="${y}" stroke="currentColor" stroke-width="1" opacity="0.5" />`);
+    const x = marginLeft + i * fretColGap;
+    parts.push(`<line x1="${x}" y1="${marginTop}" x2="${x}" y2="${height - marginBottom}" stroke="currentColor" stroke-width="1" opacity="0.5" />`);
   }
 
-  // 弦線(縦線)
+  // 弦線(横線、上から1弦→numStrings弦)
   for (let s = 0; s < numStrings; s++) {
-    const x = marginX + s * stringGap;
-    parts.push(`<line x1="${x}" y1="${marginTop}" x2="${x}" y2="${marginTop + windowSize * fretGap}" stroke="currentColor" stroke-width="1" opacity="0.6" />`);
+    const y = marginTop + s * stringRowGap;
+    parts.push(`<line x1="${marginLeft}" y1="${y}" x2="${width - marginRight}" y2="${y}" stroke="currentColor" stroke-width="1" opacity="0.6" />`);
   }
 
-  // 演奏する弦にドット
+  // 演奏する弦にドット。frets[idx]は基準弦(番号が最も大きい弦)から順なので、
+  // 行位置は下から数える(stringNumber = numStrings - idx)
   frets.forEach((fret, idx) => {
-    const x = marginX + idx * stringGap;
+    const stringNumber = numStrings - idx;
+    const y = marginTop + (stringNumber - 1) * stringRowGap;
     if (fret === 0) {
-      parts.push(`<circle cx="${x}" cy="${marginTop - 10}" r="4" fill="none" stroke="currentColor" stroke-width="1.5" />`);
+      parts.push(`<circle cx="${marginLeft - 10}" cy="${y}" r="4" fill="none" stroke="currentColor" stroke-width="1.5" />`);
     } else {
       const fretPositionInWindow = fret - windowStart;
-      const y = marginTop + fretPositionInWindow * fretGap + fretGap / 2;
+      const x = marginLeft + fretPositionInWindow * fretColGap + fretColGap / 2;
       parts.push(`<circle cx="${x}" cy="${y}" r="7" fill="currentColor" />`);
     }
   });
-  // 演奏しない弦(ギターの2-1弦)に"x"。ウクレレは全弦鳴らすため無し。
+  // 演奏しない弦(ギターの2-1弦)に左端で"x"。ウクレレは全弦鳴らすため無し。
   for (let s = frets.length; s < numStrings; s++) {
-    const x = marginX + s * stringGap;
-    parts.push(`<text x="${x}" y="${marginTop - 6}" font-size="12" fill="currentColor" text-anchor="middle">x</text>`);
+    const stringNumber = numStrings - s;
+    const y = marginTop + (stringNumber - 1) * stringRowGap;
+    parts.push(`<text x="${marginLeft - 10}" y="${y + 4}" font-size="11" fill="currentColor" text-anchor="middle">x</text>`);
   }
 
-  // 弦番号ラベル(左が基準弦=最も番号が大きい弦、右へ行くほど1弦に近づく)。
-  // 「左から1,2,3...」という誤解が実際にあったため、番号を明示する
-  // (例: ギターなら左から6,5,4,3,2,1)。
-  const labelY = marginTop + windowSize * fretGap + 16;
+  // 弦番号ラベル(右端。上が1弦、下が基準弦=最も番号が大きい弦)。
+  // 「上から1,2,3...」というTAB譜と同じ並びを明示するため番号を表示する。
   for (let s = 0; s < numStrings; s++) {
-    const x = marginX + s * stringGap;
-    const stringNumber = numStrings - s;
-    parts.push(`<text x="${x}" y="${labelY}" font-size="10" fill="currentColor" opacity="0.6" text-anchor="middle">${stringNumber}</text>`);
+    const y = marginTop + s * stringRowGap;
+    const stringNumber = s + 1; // 行s(0始まり、上から)はそのまま弦番号-1
+    parts.push(`<text x="${width - marginRight + 10}" y="${y + 4}" font-size="10" fill="currentColor" opacity="0.6" text-anchor="middle">${stringNumber}</text>`);
   }
 
   parts.push("</svg>");
