@@ -15,6 +15,7 @@
     genreKey: "jazz",
     instrumentKey: "guitar",
     progression: [],
+    progressionName: "",
     chordIndex: 0,
     isPlaying: false,
     bpm: 80,
@@ -24,6 +25,7 @@
   const el = {
     genreTabs: document.getElementById("genre-tabs"),
     instrumentTabs: document.getElementById("instrument-tabs"),
+    progressionName: document.getElementById("progression-name"),
     chordName: document.getElementById("chord-name"),
     nextChordName: document.getElementById("next-chord-name"),
     nextChordDiagram: document.getElementById("next-chord-diagram"),
@@ -81,8 +83,11 @@
   }
 
   function regenerateProgression() {
-    state.progression = GENRES[state.genreKey].generate(PROGRESSION_LENGTH, state.mood);
+    const result = GENRES[state.genreKey].generate(PROGRESSION_LENGTH, state.mood);
+    state.progression = result.chords;
+    state.progressionName = result.name;
     state.chordIndex = 0;
+    el.progressionName.textContent = result.name;
     renderCurrentChord();
     renderLoopStrip();
   }

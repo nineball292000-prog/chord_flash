@@ -1,9 +1,10 @@
 /*
  * ジャンルごとのコード進行ジェネレーター。
  *
- * どのジャンルも generate(length, mood) の形で「コードオブジェクトの配列」
- * {root, quality} を返す。root は絶対ピッチクラス(0-11)、quality は
- * chords.js の CHORD_QUALITIES のキー。
+ * どのジャンルも generate(length, mood) の形で
+ * { chords: [{root, quality}, ...], name: "進行名" } を返す。
+ * root は絶対ピッチクラス(0-11)、quality は chords.js の CHORD_QUALITIES の
+ * キー。nameは、生成時に選ばれた名前付きテンプレート(例: "II–V–I")の名称。
  *
  * mood は0(暗い)〜1(明るい)の雰囲気パラメータ。各コード品質に「明るさ
  * スコア」を付けておき、moodに近い明るさのコード品質・進行パターンほど
@@ -70,22 +71,21 @@ function degreeChord(keyRoot, scaleDegrees, degreeQualities, degreeIndex, qualit
 }
 
 // ============================================================
-// ジャズ: ii-V-Iを核にした機能和声の連鎖 + セカンダリードミナント。
-// moodが暗め(閾値未満)だと短調のii°-V-iベースに切り替わる。
+// ジャズ: 名前付きテンプレートを1つ選び、それを繰り返して小節数を埋める
+// (セカンダリードミナントの挿入や6th/13th置き換えは装飾として残す)。
+// moodが暗め(閾値未満)だと短調テンプレートに切り替わる。
 // ============================================================
 const JAZZ_MAJOR_TEMPLATES = [
-  [1, 4, 0],           // ii - V - I
-  [0, 5, 1, 4],         // I - vi - ii - V (ターンアラウンド)
-  [0, 3, 1, 4],         // I - IV - ii - V
-  [5, 1, 4, 0],         // vi - ii - V - I
-  [1, 4],               // ii - V (短い連結)
+  { name: "II–V–I", degrees: [1, 4, 0] },
+  { name: "I–vi–ii–V (Turnaround)", degrees: [0, 5, 1, 4] },
+  { name: "I–IV–ii–V", degrees: [0, 3, 1, 4] },
+  { name: "vi–ii–V–I", degrees: [5, 1, 4, 0] },
 ];
 
 const JAZZ_MINOR_TEMPLATES = [
-  [1, 4, 0],           // ii° - V - i
-  [0, 5, 1, 4],         // i - VI - ii° - V
-  [0, 3, 1, 4],         // i - iv - ii° - V
-  [1, 4],               // ii° - V (短い連結)
+  { name: "Minor II–V–I", degrees: [1, 4, 0] },
+  { name: "i–VI–ii°–V", degrees: [0, 5, 1, 4] },
+  { name: "i–iv–ii°–V", degrees: [0, 3, 1, 4] },
 ];
 
 function generateJazzProgression(length = 8, mood = 0.5) {
@@ -96,20 +96,19 @@ function generateJazzProgression(length = 8, mood = 0.5) {
   const templates = useMinor ? JAZZ_MINOR_TEMPLATES : JAZZ_MAJOR_TEMPLATES;
   const tonicDegree = 0;
   const keyRoot = randInt(12);
+  const template = pick(templates);
   const chords = [];
 
   while (chords.length < length) {
-    const template = pick(templates);
-
     // 3割ほどの確率で、テンプレート先頭の前にセカンダリードミナント
     // (テンプレート先頭コードの完全5度上のドミナント7th)を挿入する
     if (Math.random() < 0.3 && chords.length < length - 1) {
-      const target = degreeChord(keyRoot, scaleDegrees, degreeQualities, template[0]);
+      const target = degreeChord(keyRoot, scaleDegrees, degreeQualities, template.degrees[0]);
       const secondaryDominantRoot = (target.root + 7) % 12;
       chords.push({ root: secondaryDominantRoot, quality: "7" });
     }
 
-    for (const degreeIndex of template) {
+    for (const degreeIndex of template.degrees) {
       if (chords.length >= length) break;
       let quality = degreeQualities[degreeIndex];
       // 色付け。明るいmoodほどトニックを6/maj9のような開放的な響きに
@@ -120,7 +119,7 @@ function generateJazzProgression(length = 8, mood = 0.5) {
     }
   }
 
-  return chords.slice(0, length);
+  return { chords: chords.slice(0, length), name: template.name };
 }
 
 // ============================================================
@@ -142,41 +141,41 @@ function generateNeoSoulProgression(length = 8, mood = 0.5) {
     root += pick(NEO_SOUL_MOVES);
   }
 
-  return chords;
+  return { chords, name: "Neo Soul Loop" };
 }
 
 // ============================================================
-// R&B: 2〜4コードのループ・ヴァンプ(機能和声の解決よりも「グルーヴの
-// 繰り返し」を重視)。moodに応じて、明るい/暗いディグリーで構成された
-// ヴァンプが選ばれやすくなる。
+// R&B: 名前付きヴァンプ(2〜4コードのループ)を1つ選び、繰り返して小節数を
+// 埋める(機能和声の解決よりも「グルーヴの繰り返し」を重視)。moodに応じて、
+// 明るい/暗いディグリーで構成されたヴァンプが選ばれやすくなる。
 // ============================================================
 const RNB_DEGREE_QUALITIES = ["maj9", "m9", "m9", "9", "9", "m9", "m7b5"];
 const RNB_VAMP_TEMPLATES = [
-  [0, 3],       // I - IV
-  [0, 4],       // I - V
-  [1, 4],       // ii - V
-  [0, 5, 3, 4], // I - vi - IV - V
-  [5, 3],       // vi - IV
+  { name: "I–IV", degrees: [0, 3] },
+  { name: "I–V", degrees: [0, 4] },
+  { name: "II–V", degrees: [1, 4] },
+  { name: "I–vi–IV–V (Soul Turnaround)", degrees: [0, 5, 3, 4] },
+  { name: "vi–IV", degrees: [5, 3] },
 ];
 
-function vampBrightness(vamp) {
-  const scores = vamp.map((degreeIndex) => QUALITY_BRIGHTNESS[RNB_DEGREE_QUALITIES[degreeIndex]]);
+function vampBrightness(template) {
+  const scores = template.degrees.map((degreeIndex) => QUALITY_BRIGHTNESS[RNB_DEGREE_QUALITIES[degreeIndex]]);
   return scores.reduce((a, b) => a + b, 0) / scores.length;
 }
 
 function generateRnbProgression(length = 8, mood = 0.5) {
   const keyRoot = randInt(12);
-  const vamp = weightedPickByMood(RNB_VAMP_TEMPLATES, vampBrightness, mood);
+  const template = weightedPickByMood(RNB_VAMP_TEMPLATES, vampBrightness, mood);
   const chords = [];
 
   for (let i = 0; i < length; i++) {
-    const degreeIndex = vamp[i % vamp.length];
+    const degreeIndex = template.degrees[i % template.degrees.length];
     const root = (keyRoot + MAJOR_SCALE_DEGREES[degreeIndex]) % 12;
     const quality = RNB_DEGREE_QUALITIES[degreeIndex];
     chords.push({ root, quality });
   }
 
-  return chords;
+  return { chords, name: template.name };
 }
 
 const GENRES = {

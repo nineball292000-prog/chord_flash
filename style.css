@@ -159,11 +159,21 @@ body {
   transform: scale(1.25);
 }
 
+.progression-name {
+  padding: 0 1rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  flex: 0 0 auto;
+}
+
 .loop-strip {
   display: flex;
   gap: 0.4rem;
   overflow-x: auto;
-  padding: 0 1rem 0.5rem;
+  padding: 0.2rem 1rem 0.5rem;
   -webkit-overflow-scrolling: touch;
   flex: 0 0 auto;
 }
