@@ -86,6 +86,10 @@
     const result = GENRES[state.genreKey].generate(PROGRESSION_LENGTH, state.mood);
     state.progression = result.chords;
     state.progressionName = result.name;
+    // 表示上は「実際に繰り返している単位」だけを見せる(例: 4コードの
+    // ヴァンプを8小節まで2回繰り返した場合、8個ではなく4個だけ表示する)。
+    // 未指定(古い形式)の場合は全部表示にフォールバックする。
+    state.loopUnitLength = result.loopUnitLength || result.chords.length;
     state.chordIndex = 0;
     el.progressionName.textContent = result.name;
     renderCurrentChord();
@@ -115,10 +119,11 @@
     highlightLoopStrip();
   }
 
-  // ループ全体(8小節分)のコード構成を、現在位置がわかる形で表示する
+  // ループの繰り返し単位(loopUnitLength)だけを、現在位置がわかる形で表示する
+  // (同じ内容の繰り返しを二重に表示しないため)
   function renderLoopStrip() {
     el.loopStrip.innerHTML = "";
-    state.progression.forEach((chord, idx) => {
+    state.progression.slice(0, state.loopUnitLength).forEach((chord, idx) => {
       const item = document.createElement("span");
       item.className = "loop-strip-item";
       item.dataset.index = String(idx);
@@ -129,8 +134,9 @@
   }
 
   function highlightLoopStrip() {
+    const currentInUnit = state.chordIndex % state.loopUnitLength;
     el.loopStrip.querySelectorAll(".loop-strip-item").forEach((item) => {
-      item.classList.toggle("current", Number(item.dataset.index) === state.chordIndex);
+      item.classList.toggle("current", Number(item.dataset.index) === currentInUnit);
     });
   }
 

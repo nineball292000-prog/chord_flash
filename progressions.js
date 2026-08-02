@@ -2,9 +2,13 @@
  * ジャンルごとのコード進行ジェネレーター。
  *
  * どのジャンルも generate(length, mood) の形で
- * { chords: [{root, quality}, ...], name: "進行名" } を返す。
+ * { chords: [{root, quality}, ...], name: "進行名", loopUnitLength } を返す。
  * root は絶対ピッチクラス(0-11)、quality は chords.js の CHORD_QUALITIES の
  * キー。nameは、生成時に選ばれた名前付きテンプレート(例: "II–V–I")の名称。
+ * loopUnitLengthは「実際に繰り返している単位の長さ」(例: 4コードの
+ * テンプレートをlength=8まで2回繰り返した場合は4)。ループ構成表示側で、
+ * 同じ内容の繰り返しを二重に表示しないために使う(chords自体は引き続き
+ * length分すべて入っている、実際の再生はこちらを使う)。
  *
  * mood は0(暗い)〜1(明るい)の雰囲気パラメータ。各コード品質に「明るさ
  * スコア」を付けておき、moodに近い明るさのコード品質・進行パターンほど
@@ -117,15 +121,17 @@ function generateJazzProgression(length = 8, mood = 0.5) {
   const keyRoot = randInt(12);
   const template = pick(templates);
   let chords = realizeTemplate(template, keyRoot, length, mood, !useMinor);
+  let loopUnitLength = template.chords.length;
 
   // 3割ほどの確率で、冒頭にセカンダリードミナント(テンプレート先頭コードの
   // 完全5度上のドミナント7th)を挿入する
   if (Math.random() < 0.3 && length > 2) {
     const secondaryDominantRoot = (chords[0].root + 7) % 12;
     chords = [{ root: secondaryDominantRoot, quality: "7" }, ...chords].slice(0, length);
+    loopUnitLength += 1;
   }
 
-  return { chords, name: template.name };
+  return { chords, name: template.name, loopUnitLength: Math.min(loopUnitLength, length) };
 }
 
 // ============================================================
@@ -164,14 +170,17 @@ const NEO_SOUL_MODES = [
 function generateNeoSoulProgression(length = 8, mood = 0.5) {
   const mode = weightedPickByMood(NEO_SOUL_MODES, (m) => m.brightness, mood);
   let chords;
+  let loopUnitLength = length; // Neo Soul Loopは全小節が異なりうるので短縮しない
   if (mode.name === "Major 9 Vamp") {
     chords = generateStaticVamp(length, "maj9");
+    loopUnitLength = 1; // 全小節同じコードなので1つだけ表示すれば十分
   } else if (mode.name === "Minor 11 Vamp") {
     chords = generateStaticVamp(length, "m11");
+    loopUnitLength = 1;
   } else {
     chords = generateNeoSoulLoop(length);
   }
-  return { chords, name: mode.name };
+  return { chords, name: mode.name, loopUnitLength };
 }
 
 // ============================================================
@@ -195,7 +204,7 @@ function generateRnbProgression(length = 8, mood = 0.5) {
   const keyRoot = randInt(12);
   const template = weightedPickByMood(RNB_TEMPLATES, templateBrightness, mood);
   const chords = realizeTemplate(template, keyRoot, length, mood, false);
-  return { chords, name: template.name };
+  return { chords, name: template.name, loopUnitLength: Math.min(template.chords.length, length) };
 }
 
 const GENRES = {
