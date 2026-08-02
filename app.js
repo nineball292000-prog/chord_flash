@@ -6,7 +6,7 @@
 (function () {
   const { GENRES } = window.ChordFlash.progressions;
   const { computeVoicing, renderDiagramSVG, chordDisplayName, INSTRUMENTS } = window.ChordFlash.chords;
-  const { createScheduler } = window.ChordFlash.audio;
+  const { createScheduler, playChordBacking } = window.ChordFlash.audio;
 
   const PROGRESSION_LENGTH = 8;
   const BEATS_PER_BAR = 4;
@@ -134,17 +134,26 @@
     });
   }
 
+  // ビートドットのハイライトのみ担当(setTimeoutで実際の再生時刻に合わせて
+  // 遅延実行される、UI用のコールバック)
   function highlightBeat(beatInBar) {
     const dots = el.beatDots.querySelectorAll(".beat-dot");
     dots.forEach((dot, idx) => dot.classList.toggle("active", idx === beatInBar));
-    if (beatInBar === 0) {
-      // 小節の頭でコードを進める(初回の頭出しビートではまだ進めない)
-      if (state.hasStartedFirstBar) {
-        state.chordIndex = (state.chordIndex + 1) % state.progression.length;
-        renderCurrentChord();
-      }
-      state.hasStartedFirstBar = true;
+  }
+
+  // 小節の頭で、スケジューラの先読みループ内から同期的に呼ばれる
+  // (setTimeoutで遅延させない)。ここでコードを進め、そのコードの
+  // バッキング音(ベース+パッド)を正確なAudioContext時刻で鳴らす。
+  // 画面表示の更新もここで行う(先読み分=最大0.1秒ほど早いだけで、
+  // 体感上は問題ない)。
+  function onBarStart(exactTime, secondsPerBar) {
+    if (state.hasStartedFirstBar) {
+      state.chordIndex = (state.chordIndex + 1) % state.progression.length;
+      renderCurrentChord();
     }
+    state.hasStartedFirstBar = true;
+    const chord = state.progression[state.chordIndex];
+    playChordBacking(chord, exactTime, secondsPerBar);
   }
 
   function startPlayback() {
@@ -152,7 +161,7 @@
     state.hasStartedFirstBar = false;
     el.playButton.textContent = "⏸";
     el.playButton.setAttribute("aria-label", "停止");
-    scheduler.start(state.bpm, BEATS_PER_BAR, highlightBeat);
+    scheduler.start(state.bpm, BEATS_PER_BAR, highlightBeat, onBarStart);
   }
 
   function stopPlayback() {
