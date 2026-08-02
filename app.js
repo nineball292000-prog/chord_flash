@@ -17,15 +17,19 @@
     chordIndex: 0,
     isPlaying: false,
     bpm: 80,
+    mood: 0.5, // 0(暗い)〜1(明るい)
   };
 
   const el = {
     genreTabs: document.getElementById("genre-tabs"),
     chordName: document.getElementById("chord-name"),
+    nextChord: document.getElementById("next-chord"),
     diagramWrap: document.getElementById("chord-diagram-wrap"),
     beatDots: document.getElementById("beat-dots"),
+    loopStrip: document.getElementById("loop-strip"),
     tempoSlider: document.getElementById("tempo-slider"),
     tempoValue: document.getElementById("tempo-value"),
+    moodSlider: document.getElementById("mood-slider"),
     shuffleButton: document.getElementById("shuffle-button"),
     playButton: document.getElementById("play-button"),
   };
@@ -54,9 +58,10 @@
   }
 
   function regenerateProgression() {
-    state.progression = GENRES[state.genreKey].generate(PROGRESSION_LENGTH);
+    state.progression = GENRES[state.genreKey].generate(PROGRESSION_LENGTH, state.mood);
     state.chordIndex = 0;
     renderCurrentChord();
+    renderLoopStrip();
   }
 
   function selectGenre(key) {
@@ -69,9 +74,31 @@
 
   function renderCurrentChord() {
     const chord = state.progression[state.chordIndex];
+    const nextChord = state.progression[(state.chordIndex + 1) % state.progression.length];
     el.chordName.textContent = chordDisplayName(chord);
+    el.nextChord.textContent = "next: " + chordDisplayName(nextChord);
     const voicing = computeVoicing(chord.root, chord.quality);
     el.diagramWrap.innerHTML = renderDiagramSVG(voicing);
+    highlightLoopStrip();
+  }
+
+  // ループ全体(8小節分)のコード構成を、現在位置がわかる形で表示する
+  function renderLoopStrip() {
+    el.loopStrip.innerHTML = "";
+    state.progression.forEach((chord, idx) => {
+      const item = document.createElement("span");
+      item.className = "loop-strip-item";
+      item.dataset.index = String(idx);
+      item.textContent = chordDisplayName(chord);
+      el.loopStrip.appendChild(item);
+    });
+    highlightLoopStrip();
+  }
+
+  function highlightLoopStrip() {
+    el.loopStrip.querySelectorAll(".loop-strip-item").forEach((item) => {
+      item.classList.toggle("current", Number(item.dataset.index) === state.chordIndex);
+    });
   }
 
   function highlightBeat(beatInBar) {
@@ -117,6 +144,13 @@
     state.bpm = Number(el.tempoSlider.value);
     el.tempoValue.textContent = state.bpm;
     scheduler.setTempo(state.bpm);
+  });
+
+  // moodはドラッグ中に何度も進行を作り直すと忙しないので、
+  // つまみを離した(change)タイミングで反映する
+  el.moodSlider.addEventListener("change", () => {
+    state.mood = Number(el.moodSlider.value) / 100;
+    regenerateProgression();
   });
 
   // 初期化

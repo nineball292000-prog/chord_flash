@@ -97,6 +97,12 @@ body {
   letter-spacing: 0.02em;
 }
 
+.next-chord {
+  font-size: 1rem;
+  color: var(--text-muted);
+  margin-top: -0.6rem;
+}
+
 .chord-diagram-wrap {
   width: min(60vw, 240px);
   color: var(--text);
@@ -126,6 +132,32 @@ body {
   transform: scale(1.25);
 }
 
+.loop-strip {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0 1rem 0.8rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.loop-strip-item {
+  flex: 0 0 auto;
+  padding: 0.3rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.loop-strip-item.current {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
 .controls {
   padding: 1rem;
   border-top: 1px solid var(--border);
@@ -143,6 +175,18 @@ body {
 }
 
 .tempo-row input[type="range"] {
+  width: 100%;
+}
+
+.mood-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.mood-row input[type="range"] {
   width: 100%;
 }
 

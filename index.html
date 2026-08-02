@@ -16,14 +16,21 @@
 
   <main class="flashcard">
     <div class="chord-name" id="chord-name">-</div>
+    <div class="next-chord" id="next-chord">next: -</div>
     <div class="chord-diagram-wrap" id="chord-diagram-wrap"></div>
     <div class="beat-dots" id="beat-dots"></div>
   </main>
+
+  <div class="loop-strip" id="loop-strip"></div>
 
   <footer class="controls">
     <div class="tempo-row">
       <label for="tempo-slider">♩ = <span id="tempo-value">80</span></label>
       <input type="range" id="tempo-slider" min="50" max="160" value="80">
+    </div>
+    <div class="mood-row">
+      <label for="mood-slider">雰囲気: 暗い ⟷ 明るい</label>
+      <input type="range" id="mood-slider" min="0" max="100" value="50">
     </div>
     <div class="button-row">
       <button id="shuffle-button" class="control-button" aria-label="進行をシャッフル">🔀</button>
