@@ -5,7 +5,7 @@
 
 (function () {
   const { GENRES } = window.ChordFlash.progressions;
-  const { computeVoicing, renderDiagramSVG, chordDisplayName } = window.ChordFlash.chords;
+  const { computeVoicing, renderDiagramSVG, chordDisplayName, INSTRUMENTS } = window.ChordFlash.chords;
   const { createScheduler } = window.ChordFlash.audio;
 
   const PROGRESSION_LENGTH = 8;
@@ -13,6 +13,7 @@
 
   const state = {
     genreKey: "jazz",
+    instrumentKey: "guitar",
     progression: [],
     chordIndex: 0,
     isPlaying: false,
@@ -22,6 +23,7 @@
 
   const el = {
     genreTabs: document.getElementById("genre-tabs"),
+    instrumentTabs: document.getElementById("instrument-tabs"),
     chordName: document.getElementById("chord-name"),
     nextChordName: document.getElementById("next-chord-name"),
     nextChordDiagram: document.getElementById("next-chord-diagram"),
@@ -47,6 +49,26 @@
       button.addEventListener("click", () => selectGenre(key));
       el.genreTabs.appendChild(button);
     }
+  }
+
+  function buildInstrumentTabs() {
+    el.instrumentTabs.innerHTML = "";
+    for (const key of Object.keys(INSTRUMENTS)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "instrument-tab" + (key === state.instrumentKey ? " selected" : "");
+      button.textContent = INSTRUMENTS[key].label;
+      button.addEventListener("click", () => selectInstrument(key));
+      el.instrumentTabs.appendChild(button);
+    }
+  }
+
+  function selectInstrument(key) {
+    state.instrumentKey = key;
+    document.querySelectorAll(".instrument-tab").forEach((btn, idx) => {
+      btn.classList.toggle("selected", Object.keys(INSTRUMENTS)[idx] === key);
+    });
+    renderCurrentChord();
   }
 
   function buildBeatDots() {
@@ -78,11 +100,11 @@
     const nextChord = state.progression[(state.chordIndex + 1) % state.progression.length];
 
     el.chordName.textContent = chordDisplayName(chord);
-    const voicing = computeVoicing(chord.root, chord.quality);
+    const voicing = computeVoicing(chord.root, chord.quality, state.instrumentKey);
     el.diagramWrap.innerHTML = renderDiagramSVG(voicing);
 
     el.nextChordName.textContent = chordDisplayName(nextChord);
-    const nextVoicing = computeVoicing(nextChord.root, nextChord.quality);
+    const nextVoicing = computeVoicing(nextChord.root, nextChord.quality, state.instrumentKey);
     el.nextChordDiagram.innerHTML = renderDiagramSVG(nextVoicing);
 
     highlightLoopStrip();
@@ -161,6 +183,7 @@
 
   // 初期化
   buildGenreTabs();
+  buildInstrumentTabs();
   buildBeatDots();
   regenerateProgression();
 })();

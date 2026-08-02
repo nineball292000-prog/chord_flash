@@ -1,25 +1,42 @@
 /*
- * コードの音程定義と、ギターの可動式(movable)ボイシングをフレット計算で
- * 生成するロジック。
+ * コードの音程定義と、ギター/ウクレレの可動式(movable)ボイシングをフレット
+ * 計算で生成するロジック。
  *
  * 【設計方針】特定のルートに対する固定の運指図をハードコードするのではなく、
- * 「6弦にルートを置き、6-5-4-3弦の4本でシェル・ボイシング(ルート+特徴的な
- * 構成音3つ)を鳴らす」という形を半音計算で毎回導出する。こうすることで、
- * 12の全ルートに対して常に正しい音程関係のダイアグラムを出せる(記憶違いの
- * 運指を埋め込むリスクを避けられる)。2弦・1弦は鳴らさない(ミュート)。
+ * 「最低音の弦にルートを置き、その楽器の演奏する弦の数だけシェル・ボイシング
+ * (ルート+特徴的な構成音)を鳴らす」形を半音計算で毎回導出する。こうすること
+ * で、12の全ルートに対して常に正しい音程関係のダイアグラムを出せる
+ * (記憶違いの運指を埋め込むリスクを避けられる)。
+ *
+ * ギターは6弦中4本(6-5-4-3弦)を鳴らし2弦・1弦をミュート、ウクレレは
+ * 4弦(G-C-E-A、ハイGの開放弦チューニング)を全て鳴らす。どちらも
+ * CHORD_QUALITIESの4音シェルボイシングをそのまま使い回せる。
  */
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
-// 標準チューニング(6弦=低いE 〜 1弦=高いe)の開放弦の音を、絶対ピッチクラス
-// (C=0,C#=1,...,B=11)で表したもの。添字0=6弦(低E)…5=1弦(高e)。
-// E=4, A=9, D=2, G=7, B=11, E=4
-const STRING_OPEN_PITCH_CLASS = [4, 9, 2, 7, 11, 4];
+// 楽器ごとのチューニング定義。openPitchClassesは各弦の開放弦の音を絶対
+// ピッチクラス(C=0,...,B=11)で表したもの。添字0が「ルートを置く基準弦」
+// (ギターなら6弦=低いE、ウクレレなら4弦=G)。playedCountは実際に鳴らす
+// (=ダイアグラムに描く)弦の本数(先頭からplayedCount本)。
+const INSTRUMENTS = {
+  guitar: {
+    label: "🎸 ギター",
+    numStrings: 6,
+    // 6弦(低E)〜1弦(高e): E=4, A=9, D=2, G=7, B=11, E=4
+    openPitchClasses: [4, 9, 2, 7, 11, 4],
+    playedCount: 4, // 6-5-4-3弦を鳴らし、2-1弦はミュート
+  },
+  ukulele: {
+    label: "🎵 ウクレレ",
+    numStrings: 4,
+    // 4弦(G)〜1弦(A)、ハイGの開放弦チューニング: G=7, C=0, E=4, A=9
+    openPitchClasses: [7, 0, 4, 9],
+    playedCount: 4, // 4弦全て鳴らす(ミュート無し)
+  },
+};
 
-// このアプリで鳴らす(=ダイアグラムに描く)のは6-5-4-3弦の4本。2-1弦はミュート。
-const PLAYED_STRINGS = [0, 1, 2, 3];
-
-// コード品質ごとの構成音(ルートからの半音数)。並びは低い弦(6弦=ルート)から
+// コード品質ごとの構成音(ルートからの半音数)。並びは基準弦(ルート)から
 // 高い弦へ向けて鳴らす順番(だいたい低音域→高音域の自然な積み方)。
 // 表記の意味: R=ルート, 3=長3度, b3=短3度, 5=完全5度, b5=減5度, 6=長6度,
 // b7=短7度, 7=長7度, 9=9度(2度+1oct), 11=11度, #11=増11度, 13=13度(6度+1oct)
@@ -46,17 +63,15 @@ function noteName(pitchClass) {
   return NOTE_NAMES[((pitchClass % 12) + 12) % 12];
 }
 
-function fretsForAnchor(rootPc, intervals, anchorFret) {
-  return intervals.map((interval, idx) => {
-    const stringIdx = PLAYED_STRINGS[idx];
-    const openPc = STRING_OPEN_PITCH_CLASS[stringIdx];
+function fretsForAnchor(rootPc, intervals, anchorFret, openPitchClasses) {
+  return intervals.map((interval, stringIdx) => {
+    const openPc = openPitchClasses[stringIdx];
     const targetPc = (rootPc + interval) % 12;
 
     // このピッチクラスは1オクターブごとに複数のフレットで鳴らせる(raw, raw±12)。
-    // 弦を移るごとにチューニングの音程差(4〜5半音)がすでに音程を持ち上げて
-    // いるため、アンカーフレットより低いフレットになるのが自然なことも多い。
-    // したがって「アンカーフレットに一番近い(距離が最小の)、かつ0以上」の
-    // 候補を選ぶ。
+    // 弦を移るごとにチューニングの音程差がすでに音程を持ち上げているため、
+    // アンカーフレットより低いフレットになるのが自然なことも多い。したがって
+    // 「アンカーフレットに一番近い(距離が最小の)、かつ0以上」の候補を選ぶ。
     const raw = ((targetPc - openPc) % 12 + 12) % 12; // 0-11
     const candidates = [raw - 12, raw, raw + 12].filter((f) => f >= 0);
     return candidates.reduce((best, f) =>
@@ -66,18 +81,20 @@ function fretsForAnchor(rootPc, intervals, anchorFret) {
 }
 
 /**
- * root(0-11のピッチクラス)とqualityキーから、6弦にルートを置いたシェル・
- * ボイシングのフレット配置を計算する。
- * 戻り値: { rootFret, frets: [f6, f5, f4, f3] } (frets は各弦のフレット番号、
- * 開放弦は0)
+ * root(0-11のピッチクラス)とqualityキー、楽器キー("guitar"/"ukulele")から、
+ * 基準弦にルートを置いたシェル・ボイシングのフレット配置を計算する。
+ * 戻り値: { rootFret, frets, instrumentKey } (fretsは演奏する弦それぞれの
+ * フレット番号、開放弦は0)
  */
-function computeVoicing(root, qualityKey) {
+function computeVoicing(root, qualityKey, instrumentKey = "guitar") {
+  const instrument = INSTRUMENTS[instrumentKey];
   const quality = CHORD_QUALITIES[qualityKey];
   const rootPc = ((root % 12) + 12) % 12;
-  // 6弦(低E、ピッチクラス4)上でルートが鳴る最も低いフレット(0-11)
-  const naturalRootFret = ((rootPc - STRING_OPEN_PITCH_CLASS[0]) % 12 + 12) % 12;
+  const baseOpenPc = instrument.openPitchClasses[0];
+  // 基準弦上でルートが鳴る最も低いフレット(0-11)
+  const naturalRootFret = ((rootPc - baseOpenPc) % 12 + 12) % 12;
 
-  // rootFretが低い(0nut付近)と、他の弦の音を「下に」置く余地が無く、
+  // rootFretが低い(0=nut付近)と、他の弦の音を「下に」置く余地が無く、
   // 逆に大きく上へ飛んでしまい運指として不自然に広がることがある
   // (実地検証で発覚)。そのため、自然な位置(0-11フレット)と1オクターブ
   // 上げた位置の両方でフレット幅(最大-最小)を計算し、より狭い(弾きやすい)
@@ -85,14 +102,14 @@ function computeVoicing(root, qualityKey) {
   const candidateAnchors = [naturalRootFret, naturalRootFret + 12];
   let best = null;
   for (const anchor of candidateAnchors) {
-    const frets = fretsForAnchor(rootPc, quality.intervals, anchor);
+    const frets = fretsForAnchor(rootPc, quality.intervals, anchor, instrument.openPitchClasses);
     const span = Math.max(...frets) - Math.min(...frets);
     if (best === null || span < best.span) {
       best = { rootFret: anchor, frets, span };
     }
   }
 
-  return { rootFret: best.rootFret, frets: best.frets };
+  return { rootFret: best.rootFret, frets: best.frets, instrumentKey };
 }
 
 /**
@@ -105,12 +122,14 @@ function chordDisplayName(chord) {
 }
 
 /**
- * computeVoicing()の結果からギターダイアグラム(SVG文字列)を作る。
- * 6本の弦を左(6弦)から右(1弦)へ描き、2弦・1弦は"x"(ミュート)。
+ * computeVoicing()の結果から弦楽器ダイアグラム(SVG文字列)を作る。
+ * 楽器の全弦数を基準弦側から描き、演奏しない弦(ギターの2-1弦)には"x"を表示。
  * ネックの途中から始まる場合は左上に開始フレット番号を表示する。
  */
 function renderDiagramSVG(voicing) {
-  const { frets } = voicing; // [f6, f5, f4, f3]
+  const instrument = INSTRUMENTS[voicing.instrumentKey || "guitar"];
+  const { frets } = voicing;
+  const numStrings = instrument.numStrings;
   const minFret = Math.min(...frets);
   const maxFret = Math.max(...frets);
   const startsAtNut = minFret === 0;
@@ -124,7 +143,6 @@ function renderDiagramSVG(voicing) {
   const marginTop = 34;
   const marginBottom = 14;
   const marginX = 20;
-  const numStrings = 6;
   const stringGap = (width - marginX * 2) / (numStrings - 1);
   const fretGap = (height - marginTop - marginBottom) / windowSize;
 
@@ -157,7 +175,7 @@ function renderDiagramSVG(voicing) {
     parts.push(`<line x1="${x}" y1="${marginTop}" x2="${x}" y2="${marginTop + windowSize * fretGap}" stroke="currentColor" stroke-width="1" opacity="0.6" />`);
   }
 
-  // 演奏する4弦(6,5,4,3)にドット、ミュートする2弦(2,1)に"x"
+  // 演奏する弦にドット
   frets.forEach((fret, idx) => {
     const x = marginX + idx * stringGap;
     if (fret === 0) {
@@ -168,7 +186,8 @@ function renderDiagramSVG(voicing) {
       parts.push(`<circle cx="${x}" cy="${y}" r="7" fill="currentColor" />`);
     }
   });
-  for (let s = 4; s < numStrings; s++) {
+  // 演奏しない弦(ギターの2-1弦)に"x"。ウクレレは全弦鳴らすため無し。
+  for (let s = frets.length; s < numStrings; s++) {
     const x = marginX + s * stringGap;
     parts.push(`<text x="${x}" y="${marginTop - 6}" font-size="12" fill="currentColor" text-anchor="middle">x</text>`);
   }
@@ -181,7 +200,7 @@ window.ChordFlash = window.ChordFlash || {};
 window.ChordFlash.chords = {
   NOTE_NAMES,
   CHORD_QUALITIES,
-  PLAYED_STRINGS,
+  INSTRUMENTS,
   noteName,
   computeVoicing,
   chordDisplayName,
