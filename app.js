@@ -23,7 +23,8 @@
   const el = {
     genreTabs: document.getElementById("genre-tabs"),
     chordName: document.getElementById("chord-name"),
-    nextChord: document.getElementById("next-chord"),
+    nextChordName: document.getElementById("next-chord-name"),
+    nextChordDiagram: document.getElementById("next-chord-diagram"),
     diagramWrap: document.getElementById("chord-diagram-wrap"),
     beatDots: document.getElementById("beat-dots"),
     loopStrip: document.getElementById("loop-strip"),
@@ -75,10 +76,15 @@
   function renderCurrentChord() {
     const chord = state.progression[state.chordIndex];
     const nextChord = state.progression[(state.chordIndex + 1) % state.progression.length];
+
     el.chordName.textContent = chordDisplayName(chord);
-    el.nextChord.textContent = "next: " + chordDisplayName(nextChord);
     const voicing = computeVoicing(chord.root, chord.quality);
     el.diagramWrap.innerHTML = renderDiagramSVG(voicing);
+
+    el.nextChordName.textContent = chordDisplayName(nextChord);
+    const nextVoicing = computeVoicing(nextChord.root, nextChord.quality);
+    el.nextChordDiagram.innerHTML = renderDiagramSVG(nextVoicing);
+
     highlightLoopStrip();
   }
 

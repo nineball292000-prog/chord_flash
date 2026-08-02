@@ -101,9 +101,33 @@ body {
   line-height: 1;
 }
 
-.next-chord {
+.next-chord-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   font-size: 0.95rem;
   color: var(--text-muted);
+}
+
+.next-chord-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.next-chord-name {
+  font-weight: 700;
+}
+
+.next-chord-diagram {
+  width: 62px;
+  color: var(--text-muted);
+}
+
+.next-chord-diagram svg {
+  width: 100%;
+  height: auto;
+  display: block;
 }
 
 .chord-diagram-wrap {
