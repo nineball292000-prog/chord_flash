@@ -1,0 +1,179 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f7f8;
+  --card-bg: #ffffff;
+  --border: #e0e0e0;
+  --text: #1a1a1a;
+  --text-muted: #666;
+  --accent: #2563eb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16161a;
+    --card-bg: #232328;
+    --border: #38383f;
+    --text: #eee;
+    --text-muted: #999;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.app-title {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.genre-tabs {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.genre-tab {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.3rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 0.78rem;
+  text-align: center;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.genre-tab.selected {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.flashcard {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.chord-name {
+  font-size: 3.4rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.chord-diagram-wrap {
+  width: min(60vw, 240px);
+  color: var(--text);
+}
+
+.chord-diagram-wrap svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.beat-dots {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.beat-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--border);
+  transition: background 0.05s linear, transform 0.05s linear;
+}
+
+.beat-dot.active {
+  background: var(--accent);
+  transform: scale(1.25);
+}
+
+.controls {
+  padding: 1rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.tempo-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.tempo-row input[type="range"] {
+  width: 100%;
+}
+
+.button-row {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.control-button {
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  border-radius: 50%;
+  width: 56px;
+  height: 56px;
+  font-size: 1.3rem;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.control-button.primary {
+  width: 72px;
+  height: 72px;
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  font-size: 1.6rem;
+}

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Chord Flash</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <span class="app-title">🎸 Chord Flash</span>
+    <div class="genre-tabs" id="genre-tabs"></div>
+  </header>
+
+  <main class="flashcard">
+    <div class="chord-name" id="chord-name">-</div>
+    <div class="chord-diagram-wrap" id="chord-diagram-wrap"></div>
+    <div class="beat-dots" id="beat-dots"></div>
+  </main>
+
+  <footer class="controls">
+    <div class="tempo-row">
+      <label for="tempo-slider">♩ = <span id="tempo-value">80</span></label>
+      <input type="range" id="tempo-slider" min="50" max="160" value="80">
+    </div>
+    <div class="button-row">
+      <button id="shuffle-button" class="control-button" aria-label="進行をシャッフル">🔀</button>
+      <button id="play-button" class="control-button primary" aria-label="再生">▶</button>
+    </div>
+  </footer>
+
+</div>
+
+<script src="chords.js"></script>
+<script src="progressions.js"></script>
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
