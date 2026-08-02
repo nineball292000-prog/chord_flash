@@ -141,7 +141,7 @@ function renderDiagramSVG(voicing) {
   const width = 200;
   const height = 220;
   const marginTop = 34;
-  const marginBottom = 14;
+  const marginBottom = 26; // 下部に弦番号ラベルを表示するための余白
   const marginX = 20;
   const stringGap = (width - marginX * 2) / (numStrings - 1);
   const fretGap = (height - marginTop - marginBottom) / windowSize;
@@ -190,6 +190,16 @@ function renderDiagramSVG(voicing) {
   for (let s = frets.length; s < numStrings; s++) {
     const x = marginX + s * stringGap;
     parts.push(`<text x="${x}" y="${marginTop - 6}" font-size="12" fill="currentColor" text-anchor="middle">x</text>`);
+  }
+
+  // 弦番号ラベル(左が基準弦=最も番号が大きい弦、右へ行くほど1弦に近づく)。
+  // 「左から1,2,3...」という誤解が実際にあったため、番号を明示する
+  // (例: ギターなら左から6,5,4,3,2,1)。
+  const labelY = marginTop + windowSize * fretGap + 16;
+  for (let s = 0; s < numStrings; s++) {
+    const x = marginX + s * stringGap;
+    const stringNumber = numStrings - s;
+    parts.push(`<text x="${x}" y="${labelY}" font-size="10" fill="currentColor" opacity="0.6" text-anchor="middle">${stringNumber}</text>`);
   }
 
   parts.push("</svg>");
