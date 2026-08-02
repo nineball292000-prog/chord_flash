@@ -22,21 +22,30 @@
 ## ジャンルごとの進行生成ロジック(`progressions.js`)
 
 生成のたびに名前付きテンプレートを1つ選び、それを繰り返して小節数を埋める
-方式にしている。選ばれたテンプレート名(例: "II–V–I"、"I–vi–IV–V (Soul
-Turnaround)")はループ構成表示の上に表示される。
+方式にしている。選ばれたテンプレート名(例: "II–V–I"、"Gospel Cadence")は
+ループ構成表示の上に表示される。テンプレートは「キーからの絶対半音数+
+コード品質」を直接指定するコード列として表現しており(スケール度数への
+間接参照はしない)、Backdoor Progression(bVII7)やiii–VI–ii–V–I(VIを
+セカンダリードミナントの7thにする)、Gospel Cadence(IVから同主短調の
+ivへ借用)のような、ダイアトニックでない借用和音・セカンダリードミナントを
+含む進行も同じ形で表現できる。
 
-- **ジャズ**: II–V–I・Turnaround(I-vi-ii-V)等の名前付きテンプレートを
-  1つ選んで繰り返し、時々セカンダリードミナントを挿入する機能和声ベース。
-  moodが暗いほどマイナー系テンプレート(Minor II–V–I等)になりやすい
-- **ネオソウル**: ルートを3度・4度中心にクロマチックに動かし(クロマチック
-  メディアント的)、maj7#11・m9・9sus4等のカラフルな品質をランダムに当てる、
-  機能和声によらない進行(現状は"Neo Soul Loop"の1種類のみ)
-- **R&B**: I–IV、II–V、I–vi–IV–V (Soul Turnaround)等、名前付きヴァンプ
-  (2〜4コードのループ)を1つ選んで繰り返す
+- **ジャズ**(major 4種+minor 3種): II–V–I / I–vi–ii–V (Turnaround) /
+  I–IV–ii–V / vi–ii–V–I / Backdoor Progression / iii–VI–ii–V–I(以上long)、
+  Minor II–V–I / i–VI–ii°–V / i–iv–ii°–V(以上minor)。moodが暗いほど
+  マイナー系テンプレートになりやすい。時々セカンダリードミナントを冒頭に挿入
+- **R&B**(7種): I–IV / I–V / II–V / I–vi–IV–V (Soul Turnaround) / vi–IV /
+  Gospel Cadence / Minor IV Progression
+- **ネオソウル**(3モード): "Neo Soul Loop"(ルートを3度・4度中心に
+  クロマチックに動かし、maj7#11・m9・9sus4等のカラフルな品質をランダムに
+  当てる、機能和声によらない進行)、"Major 9 Vamp"・"Minor 11 Vamp"
+  (1つのコードに留まり続ける静的なヴァンプ)。moodに応じてどのモードが
+  選ばれやすいかも変わる
 
-現在実装している進行の種類はまだ少数(ジャズ4+マイナー3種、R&B5種、
-ネオソウル1種)。Coltrane Changes・Bird Blues・Rhythm Changes等、より
-多くの名前付き進行パターンの追加は今後の課題。
+Coltrane Changes・Bird Blues・Rhythm Changesのような、12小節ブルース形式や
+AABA形式など「複数セクションから成る形式」を前提とする進行は、今の
+「短いテンプレートを繰り返す」エンジンでは表現できないため見送っている
+(将来的にフォーム(形式)の概念を導入する場合の課題)。
 
 ## 雰囲気(mood)スライダーについて
 

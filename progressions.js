@@ -9,6 +9,13 @@
  * mood は0(暗い)〜1(明るい)の雰囲気パラメータ。各コード品質に「明るさ
  * スコア」を付けておき、moodに近い明るさのコード品質・進行パターンほど
  * 選ばれやすくする(QUALITY_BRIGHTNESS参照)。
+ *
+ * 【テンプレート形式について】各名前付き進行は、キーからの絶対半音数
+ * (interval)とコード品質(quality)を直接指定するコードの列として表現する
+ * (スケール度数への間接参照はしない)。Backdoor Progression(bVII7)や
+ * iii–VI–ii–V–I(VIをセカンダリードミナントの7thにする)のような、
+ * ダイアトニックでない借用和音・セカンダリードミナントを含む進行も
+ * 同じ形でそのまま表現できるようにするため。
  */
 
 function randInt(n) {
@@ -53,21 +60,32 @@ function weightedPickByMood(items, brightnessFn, mood) {
   return items[items.length - 1];
 }
 
-// メジャースケールの各度数のコード品質(ダイアトニックハーモニー、7thコード)。
-// 度数の並びは I, ii, iii, IV, V, vi, vii°
-const MAJOR_SCALE_DEGREES = [0, 2, 4, 5, 7, 9, 11];
-const MAJOR_DEGREE_QUALITIES = ["maj7", "m7", "m7", "maj7", "7", "m7", "m7b5"];
+/** テンプレートの平均明るさ(構成コードのQUALITY_BRIGHTNESSの平均)。 */
+function templateBrightness(template) {
+  const scores = template.chords.map((c) => QUALITY_BRIGHTNESS[c.quality]);
+  return scores.reduce((a, b) => a + b, 0) / scores.length;
+}
 
-// ナチュラルマイナースケールの各度数のコード品質。
-// 度数の並びは i, ii°, III, iv, V, VI, VII
-// (Vはハーモニックマイナー由来のドミナント7thにして、i への解決感を出す)
-const MINOR_SCALE_DEGREES = [0, 2, 3, 5, 7, 8, 10];
-const MINOR_DEGREE_QUALITIES = ["m6", "m7b5", "maj7", "m7", "7", "maj7", "7"];
-
-function degreeChord(keyRoot, scaleDegrees, degreeQualities, degreeIndex, qualityOverride) {
-  const root = (keyRoot + scaleDegrees[degreeIndex]) % 12;
-  const quality = qualityOverride || degreeQualities[degreeIndex];
-  return { root, quality };
+/**
+ * 名前付きテンプレート(絶対半音数+品質のコード列)を、指定のキーで実体化し、
+ * 繰り返して長さを埋める。V(7度=7半音、quality "7")やI(0半音、"maj7")の
+ * 位置には、moodに応じて6th/13th等への装飾的な置き換えを施すことがある
+ * (jazzOrnamentsがtrueの場合のみ)。
+ */
+function realizeTemplate(template, keyRoot, length, mood, jazzOrnaments) {
+  const chords = [];
+  while (chords.length < length) {
+    for (const c of template.chords) {
+      if (chords.length >= length) break;
+      let quality = c.quality;
+      if (jazzOrnaments) {
+        if (c.interval === 7 && quality === "7" && Math.random() < 0.35) quality = "13";
+        if (c.interval === 0 && quality === "maj7" && Math.random() < mood * 0.5) quality = "6";
+      }
+      chords.push({ root: (keyRoot + c.interval) % 12, quality });
+    }
+  }
+  return chords.slice(0, length);
 }
 
 // ============================================================
@@ -76,105 +94,107 @@ function degreeChord(keyRoot, scaleDegrees, degreeQualities, degreeIndex, qualit
 // moodが暗め(閾値未満)だと短調テンプレートに切り替わる。
 // ============================================================
 const JAZZ_MAJOR_TEMPLATES = [
-  { name: "II–V–I", degrees: [1, 4, 0] },
-  { name: "I–vi–ii–V (Turnaround)", degrees: [0, 5, 1, 4] },
-  { name: "I–IV–ii–V", degrees: [0, 3, 1, 4] },
-  { name: "vi–ii–V–I", degrees: [5, 1, 4, 0] },
+  { name: "II–V–I", chords: [{ interval: 2, quality: "m7" }, { interval: 7, quality: "7" }, { interval: 0, quality: "maj7" }] },
+  { name: "I–vi–ii–V (Turnaround)", chords: [{ interval: 0, quality: "maj7" }, { interval: 9, quality: "m7" }, { interval: 2, quality: "m7" }, { interval: 7, quality: "7" }] },
+  { name: "I–IV–ii–V", chords: [{ interval: 0, quality: "maj7" }, { interval: 5, quality: "maj7" }, { interval: 2, quality: "m7" }, { interval: 7, quality: "7" }] },
+  { name: "vi–ii–V–I", chords: [{ interval: 9, quality: "m7" }, { interval: 2, quality: "m7" }, { interval: 7, quality: "7" }, { interval: 0, quality: "maj7" }] },
+  // bVII7 -> Imaj7。ダイアトニックでないbVIIから裏口的にIへ解決する
+  { name: "Backdoor Progression", chords: [{ interval: 10, quality: "7" }, { interval: 0, quality: "maj7" }] },
+  // iii-7 -> VI7(セカンダリードミナント、ダイアトニックのvi-7ではない) -> ii-7 -> V7 -> Imaj7
+  { name: "iii–VI–ii–V–I", chords: [{ interval: 4, quality: "m7" }, { interval: 9, quality: "7" }, { interval: 2, quality: "m7" }, { interval: 7, quality: "7" }, { interval: 0, quality: "maj7" }] },
 ];
 
 const JAZZ_MINOR_TEMPLATES = [
-  { name: "Minor II–V–I", degrees: [1, 4, 0] },
-  { name: "i–VI–ii°–V", degrees: [0, 5, 1, 4] },
-  { name: "i–iv–ii°–V", degrees: [0, 3, 1, 4] },
+  { name: "Minor II–V–I", chords: [{ interval: 2, quality: "m7b5" }, { interval: 7, quality: "7" }, { interval: 0, quality: "m6" }] },
+  { name: "i–VI–ii°–V", chords: [{ interval: 0, quality: "m6" }, { interval: 8, quality: "maj7" }, { interval: 2, quality: "m7b5" }, { interval: 7, quality: "7" }] },
+  { name: "i–iv–ii°–V", chords: [{ interval: 0, quality: "m6" }, { interval: 5, quality: "m7" }, { interval: 2, quality: "m7b5" }, { interval: 7, quality: "7" }] },
 ];
 
 function generateJazzProgression(length = 8, mood = 0.5) {
   // moodが低い(暗い)ほど短調を選びやすい。0.5前後はどちらも半々。
   const useMinor = Math.random() > mood;
-  const scaleDegrees = useMinor ? MINOR_SCALE_DEGREES : MAJOR_SCALE_DEGREES;
-  const degreeQualities = useMinor ? MINOR_DEGREE_QUALITIES : MAJOR_DEGREE_QUALITIES;
   const templates = useMinor ? JAZZ_MINOR_TEMPLATES : JAZZ_MAJOR_TEMPLATES;
-  const tonicDegree = 0;
   const keyRoot = randInt(12);
   const template = pick(templates);
-  const chords = [];
+  let chords = realizeTemplate(template, keyRoot, length, mood, !useMinor);
 
-  while (chords.length < length) {
-    // 3割ほどの確率で、テンプレート先頭の前にセカンダリードミナント
-    // (テンプレート先頭コードの完全5度上のドミナント7th)を挿入する
-    if (Math.random() < 0.3 && chords.length < length - 1) {
-      const target = degreeChord(keyRoot, scaleDegrees, degreeQualities, template.degrees[0]);
-      const secondaryDominantRoot = (target.root + 7) % 12;
-      chords.push({ root: secondaryDominantRoot, quality: "7" });
-    }
-
-    for (const degreeIndex of template.degrees) {
-      if (chords.length >= length) break;
-      let quality = degreeQualities[degreeIndex];
-      // 色付け。明るいmoodほどトニックを6/maj9のような開放的な響きに
-      // 置き換えやすくする
-      if (degreeIndex === 4 && !useMinor && Math.random() < 0.35) quality = "13";
-      if (degreeIndex === tonicDegree && !useMinor && Math.random() < mood * 0.5) quality = "6";
-      chords.push(degreeChord(keyRoot, scaleDegrees, degreeQualities, degreeIndex, quality));
-    }
+  // 3割ほどの確率で、冒頭にセカンダリードミナント(テンプレート先頭コードの
+  // 完全5度上のドミナント7th)を挿入する
+  if (Math.random() < 0.3 && length > 2) {
+    const secondaryDominantRoot = (chords[0].root + 7) % 12;
+    chords = [{ root: secondaryDominantRoot, quality: "7" }, ...chords].slice(0, length);
   }
 
-  return { chords: chords.slice(0, length), name: template.name };
+  return { chords, name: template.name };
 }
 
 // ============================================================
-// ネオソウル: クロマチックメディアント的なルート移動 + カラフルな
-// コード品質(機能和声よりも音色重視)。moodに応じて品質の出現比率が
-// 明るい系(maj7・maj7#11・9sus4)⇔暗い系(m9・m11・7#9)に偏る。
+// ネオソウル: 3つのモードから選ぶ。「Neo Soul Loop」はクロマチック
+// メディアント的なルート移動+カラフルな品質(機能和声によらない)、
+// 「Major 9 Vamp」「Minor 11 Vamp」は1つのコードに留まり続ける静的な
+// ヴァンプ。moodに応じてどのモードが選ばれやすいかも変わる。
 // ============================================================
 const NEO_SOUL_QUALITIES = ["maj7", "m9", "9sus4", "maj7#11", "m11", "7#9"];
 // 3度・4度中心のルート移動(クロマチックメディアント的)にときどき半音進行を混ぜる
 const NEO_SOUL_MOVES = [3, 4, -3, -4, 3, -4, 4, -3, 1, -1];
 
-function generateNeoSoulProgression(length = 8, mood = 0.5) {
+function generateNeoSoulLoop(length) {
   let root = randInt(12);
   const chords = [];
-
   for (let i = 0; i < length; i++) {
-    const quality = weightedPickByMood(NEO_SOUL_QUALITIES, (q) => QUALITY_BRIGHTNESS[q], mood);
+    // モード内でも品質はランダムに(明るさは呼び出し元でmood考慮済み)
+    const quality = pick(NEO_SOUL_QUALITIES);
     chords.push({ root: ((root % 12) + 12) % 12, quality });
     root += pick(NEO_SOUL_MOVES);
   }
-
-  return { chords, name: "Neo Soul Loop" };
+  return chords;
 }
 
-// ============================================================
-// R&B: 名前付きヴァンプ(2〜4コードのループ)を1つ選び、繰り返して小節数を
-// 埋める(機能和声の解決よりも「グルーヴの繰り返し」を重視)。moodに応じて、
-// 明るい/暗いディグリーで構成されたヴァンプが選ばれやすくなる。
-// ============================================================
-const RNB_DEGREE_QUALITIES = ["maj9", "m9", "m9", "9", "9", "m9", "m7b5"];
-const RNB_VAMP_TEMPLATES = [
-  { name: "I–IV", degrees: [0, 3] },
-  { name: "I–V", degrees: [0, 4] },
-  { name: "II–V", degrees: [1, 4] },
-  { name: "I–vi–IV–V (Soul Turnaround)", degrees: [0, 5, 3, 4] },
-  { name: "vi–IV", degrees: [5, 3] },
+function generateStaticVamp(length, quality) {
+  const root = randInt(12);
+  return Array.from({ length }, () => ({ root, quality }));
+}
+
+const NEO_SOUL_MODES = [
+  { name: "Neo Soul Loop", brightness: 0.5 },
+  { name: "Major 9 Vamp", brightness: QUALITY_BRIGHTNESS.maj9 },
+  { name: "Minor 11 Vamp", brightness: QUALITY_BRIGHTNESS.m11 },
 ];
 
-function vampBrightness(template) {
-  const scores = template.degrees.map((degreeIndex) => QUALITY_BRIGHTNESS[RNB_DEGREE_QUALITIES[degreeIndex]]);
-  return scores.reduce((a, b) => a + b, 0) / scores.length;
+function generateNeoSoulProgression(length = 8, mood = 0.5) {
+  const mode = weightedPickByMood(NEO_SOUL_MODES, (m) => m.brightness, mood);
+  let chords;
+  if (mode.name === "Major 9 Vamp") {
+    chords = generateStaticVamp(length, "maj9");
+  } else if (mode.name === "Minor 11 Vamp") {
+    chords = generateStaticVamp(length, "m11");
+  } else {
+    chords = generateNeoSoulLoop(length);
+  }
+  return { chords, name: mode.name };
 }
+
+// ============================================================
+// R&B: 名前付きヴァンプ・カデンツを1つ選び、繰り返して小節数を埋める
+// (機能和声の解決よりも「グルーヴの繰り返し」を重視)。moodに応じて、
+// 明るい/暗いテンプレートが選ばれやすくなる。
+// ============================================================
+const RNB_TEMPLATES = [
+  { name: "I–IV", chords: [{ interval: 0, quality: "maj9" }, { interval: 5, quality: "9" }] },
+  { name: "I–V", chords: [{ interval: 0, quality: "maj9" }, { interval: 7, quality: "9" }] },
+  { name: "II–V", chords: [{ interval: 2, quality: "m9" }, { interval: 7, quality: "9" }] },
+  { name: "I–vi–IV–V (Soul Turnaround)", chords: [{ interval: 0, quality: "maj9" }, { interval: 9, quality: "m9" }, { interval: 5, quality: "9" }, { interval: 7, quality: "9" }] },
+  { name: "vi–IV", chords: [{ interval: 9, quality: "m9" }, { interval: 5, quality: "9" }] },
+  // IV(dominant寄り) -> iv(同じ根音のまま短調に借用) -> I。教会音楽由来のプレイガル進行
+  { name: "Gospel Cadence", chords: [{ interval: 5, quality: "9" }, { interval: 5, quality: "m7" }, { interval: 0, quality: "maj9" }] },
+  // I -> iv(平行短調から借用したiv)。サビ前などで使われる短調寄りのプレイガル進行
+  { name: "Minor IV Progression", chords: [{ interval: 0, quality: "maj9" }, { interval: 5, quality: "m7" }] },
+];
 
 function generateRnbProgression(length = 8, mood = 0.5) {
   const keyRoot = randInt(12);
-  const template = weightedPickByMood(RNB_VAMP_TEMPLATES, vampBrightness, mood);
-  const chords = [];
-
-  for (let i = 0; i < length; i++) {
-    const degreeIndex = template.degrees[i % template.degrees.length];
-    const root = (keyRoot + MAJOR_SCALE_DEGREES[degreeIndex]) % 12;
-    const quality = RNB_DEGREE_QUALITIES[degreeIndex];
-    chords.push({ root, quality });
-  }
-
+  const template = weightedPickByMood(RNB_TEMPLATES, templateBrightness, mood);
+  const chords = realizeTemplate(template, keyRoot, length, mood, false);
   return { chords, name: template.name };
 }
 
